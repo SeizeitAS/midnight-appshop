@@ -1,3 +1,5 @@
 dell_server/verify.php
+dell_server/.env
+dell_server/.env.*
+!dell_server/.env.example
 .DS_Store
-

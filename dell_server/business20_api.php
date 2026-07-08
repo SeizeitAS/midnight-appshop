@@ -6,18 +6,39 @@ if (php_sapi_name() === 'cli' && isset($argv[1])) {
     parse_str($argv[1], $_GET);
 }
 
+// Credentials/API-nøkkel leses fra .env (gitignored, ikke committet) i stedet
+// for å hardkodes i kildekoden - se .env.example for mal.
+function lastEnv($filsti) {
+    $verdier = [];
+    if (!file_exists($filsti)) return $verdier;
+    foreach (file($filsti, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $linje) {
+        $linje = trim($linje);
+        if ($linje === '' || $linje[0] === '#') continue;
+        [$navn, $verdi] = array_pad(explode('=', $linje, 2), 2, '');
+        $verdier[trim($navn)] = trim($verdi);
+    }
+    return $verdier;
+}
+
+$env = lastEnv(__DIR__ . '/.env');
+
 // 1. Enkel API-nøkkel for sikkerhet mellom dine egne systemer
 $api_key = $_GET['api_key'] ?? '';
-if ($api_key !== 'MidnightSafe2026_BusinessToken') {
+$forventet_api_key = $env['BUSINESS20_API_KEY'] ?? '';
+if ($forventet_api_key === '' || !hash_equals($forventet_api_key, $api_key)) {
     echo json_encode(["status" => "error", "message" => "Uautorisert tilgang til Business 2.0 API"]) . "\n";
     exit;
 }
 
 // 2. Database-tilkobling med vår dedikerte Appshop-bruker
-$db_host = 'localhost';
-$db_user = 'Appshop_Admin';
-$db_pass = 'MidnightSafe2026!';
-$db_name = 'sisoft_midnight_appshop';
+$db_host = $env['DB_HOST'] ?? 'localhost';
+$db_user = $env['DB_USER'] ?? '';
+$db_pass = $env['DB_PASS'] ?? '';
+$db_name = $env['DB_NAME'] ?? 'sisoft_midnight_appshop';
+
+if ($db_user === '' || $db_pass === '') {
+    die(json_encode(["error" => "Databasetilkobling ikke konfigurert - mangler .env med DB_USER/DB_PASS (se .env.example)."]));
+}
 
 $conn = new mysqli($db_host, $db_user, $db_pass, $db_name);
 if ($conn->connect_error) {
@@ -50,4 +71,3 @@ echo json_encode([
     "ledger_data" => $payouts
 ]) . "\n";
 ?>
-
